@@ -1,0 +1,26 @@
+id: hs6200_packet_decoder
+label: HS6200 Packet Decoder
+category: '[HS6200]'
+flags:
+- python
+parameters:
+- id: channel
+  label: Channel / profile
+  dtype: int
+  default: '2449'
+inputs:
+- domain: stream
+  dtype: byte
+- domain: stream
+  dtype: byte
+outputs:
+- domain: message
+  id: packets
+- domain: message
+  id: ack_request
+templates:
+  imports: from hs6200.decoder import PacketDecoder
+  make: PacketDecoder(${channel})
+  callbacks:
+  - self.${id}.channel = ${channel}
+file_format: 1

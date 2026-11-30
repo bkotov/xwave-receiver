@@ -1,0 +1,10 @@
+id: xwave_packet_table
+label: Xwave Packet Table
+category: '[HS6200]'
+flags: [python]
+inputs:
+- {domain: message, id: packets}
+templates:
+  imports: from hs6200.xwave_panel import XwaveInbox
+  make: XwaveInbox()
+file_format: 1

@@ -1,0 +1,6 @@
+/build/
+/.venv/
+/gnu_radio_bench/captures/
+/gnu_radio_bench/xwave_receiver.py
+__pycache__/
+.DS_Store

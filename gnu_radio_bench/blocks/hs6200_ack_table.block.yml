@@ -1,0 +1,11 @@
+id: hs6200_ack_table
+label: Scheduled ACK Table
+category: '[HS6200]'
+flags: [python]
+inputs:
+- domain: message
+  id: packets
+templates:
+  imports: from hs6200.storage import PacketInbox
+  make: PacketInbox('Scheduled ACK Table')
+file_format: 1

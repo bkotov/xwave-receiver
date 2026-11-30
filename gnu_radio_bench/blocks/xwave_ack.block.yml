@@ -1,0 +1,15 @@
+id: xwave_ack
+label: Xwave Empty ACK Generator
+category: '[HS6200]'
+flags: [python]
+parameters:
+- {id: stem, label: Output stem, dtype: string}
+inputs:
+- {domain: message, id: request}
+outputs:
+- {domain: message, id: iq}
+- {domain: message, id: generated}
+templates:
+  imports: from hs6200.xwave_ack import XwaveAck
+  make: XwaveAck(${stem})
+file_format: 1
