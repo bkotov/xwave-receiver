@@ -4,7 +4,7 @@ import binascii
 import hashlib
 from pathlib import Path
 
-from application import SIZE, program, stock_image
+from application import DEFAULT_BACKUP, SIZE, program, stock_image
 from package_image import PROFILE_OFFSET, RF_SETUP_BY_DBM
 
 DEFAULT_IMAGE = Path(__file__).resolve().parent / "images/xwave-2449MHz-0dBm.bin"
@@ -27,15 +27,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", type=Path, default=DEFAULT_IMAGE)
     parser.add_argument("--write", action="store_true", help="Install on connected hardware")
+    parser.add_argument("--backup-file", type=Path, default=DEFAULT_BACKUP,
+                        help="Verified local stock backup required for --write")
     args = parser.parse_args()
     data = args.image.read_bytes()
     if not is_receiver_image(data):
         parser.error("Expected the release executable with a valid radio profile and image CRC")
-    stock = stock_image()
     if not args.write:
-        print("Receiver and stock recovery images verified.")
+        print("Receiver image verified.")
         return
 
+    try:
+        stock = stock_image(args.backup_file)
+    except (OSError, ValueError) as error:
+        parser.error(f"{error}. Supply a verified backup or run tools/backup.py on the stock receiver.")
     from receiver_usb import connect_bootloader, reboot
     with connect_bootloader() as target:
         installed = target.read()

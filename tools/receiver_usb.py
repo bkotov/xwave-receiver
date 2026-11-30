@@ -105,7 +105,7 @@ def enter_stock_bootloader(dev):
 
 
 @contextmanager
-def connect_bootloader():
+def connect_bootloader(*, stock_only=False):
     native = ctypes.CDLL(hid.__file__)
     native.hid_darwin_set_open_exclusive(0)
     if native.hid_darwin_get_open_exclusive():
@@ -116,6 +116,8 @@ def connect_bootloader():
         if len(stock_paths) + len(boot_paths) + int(runtime is not None) != 1:
             raise RuntimeError("Connect exactly one supported receiver")
         if runtime is not None:
+            if stock_only:
+                raise RuntimeError("Original stock firmware is required for backup")
             enter_xwave_bootloader(runtime)
         elif stock_paths:
             stock = open_one(0xc52b, 2)

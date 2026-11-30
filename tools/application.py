@@ -4,17 +4,21 @@ import hashlib
 from pathlib import Path
 import struct
 
-RECOVERY = Path(__file__).resolve().parent / "recovery"
+DEFAULT_BACKUP = Path(__file__).resolve().parents[1] / "backups/RQR12.10_B0032.bin"
 SIZE = 0x6800
 PAGE = 512
 STOCK = "aeda60a060898692cf41a11577461f80a78ed993545ad4ef744e2f7a6cd9d5ae"
 
 
-def stock_image():
-    data = (RECOVERY / "RQR12.10_B0032.bin").read_bytes()
+def validate_stock(data):
     if (len(data) != SIZE or hashlib.sha256(data).hexdigest() != STOCK or
-        binascii.crc_hqx(data[:-2], 0xffff) != int.from_bytes(data[-2:], 'big')):
-        raise ValueError('Image validation failed')
+            binascii.crc_hqx(data[:-2], 0xffff) != int.from_bytes(data[-2:], "big")):
+        raise ValueError("Expected the verified RQR12.10_B0032 application")
+
+
+def stock_image(path):
+    data = path.read_bytes()
+    validate_stock(data)
     return data
 
 

@@ -42,7 +42,6 @@ check: all
 	$(PYTHON) test/test_profiles.py
 	$(PYTHON) test/test_deployment.py
 	$(PYTHON) tools/flash.py --image $(OUT)/receiver.bin
-	$(PYTHON) tools/recover.py
 
 check-8051:
 	$(PYTHON) test/test_retry_8051.py $(SDCC)
