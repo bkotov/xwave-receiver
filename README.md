@@ -56,6 +56,12 @@ Recovery writes the 26,624-byte application region from your verified backup. It
 
 The keyboard sends HS6200 frames at 2 Mbit/s. An active receiver acknowledges each valid supported request with `NO_ACK=0`, including retries. Its empty ACK echoes the PID and sets `NO_ACK=1`. A repeated input report produces a single USB event. Sixteen-byte reports carry keyboard usages, relative pointer deltas, mouse buttons and a Consumer usage. After two minutes of inactivity with controls released, the receiver withholds ACKs to let the keyboard sleep. [Wire format, input fields and wake behavior](docs/protocol.md)
 
+## Standby and missed input
+
+The original Xwave receiver may send a dedicated command to put the keyboard to sleep. Neither the available captures nor the protocol documentation shows such a command.
+
+To let the keyboard sleep, this firmware stops sending ACKs after two minutes of inactivity with all controls released. The keyboard retries its alive packets for about one more minute, then goes to sleep. Key presses can be missed during that retry period. After 250 ms of radio silence, the dongle is ready to acknowledge the next request.
+
 ## GNU Radio bench
 
 Use GNU Radio 3.10 with Qt GUI (PyQt5), NumPy, gr-soapy, SoapySDR and the LimeSuite Soapy driver. Connect the LimeSDR, then run one of these commands.
