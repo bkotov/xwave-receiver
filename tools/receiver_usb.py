@@ -1,7 +1,8 @@
-"""macOS HID transport for the C-U0007 bootloader."""
+"""HIDAPI transport for the C-U0007 bootloader."""
 from contextlib import contextmanager
 import ctypes
 import struct
+import sys
 import time
 
 import hid
@@ -106,10 +107,11 @@ def enter_stock_bootloader(dev):
 
 @contextmanager
 def connect_bootloader(*, stock_only=False):
-    native = ctypes.CDLL(hid.__file__)
-    native.hid_darwin_set_open_exclusive(0)
-    if native.hid_darwin_get_open_exclusive():
-        raise RuntimeError("Shared-access mode unavailable")
+    if sys.platform == "darwin":
+        native = ctypes.CDLL(hid.__file__)
+        native.hid_darwin_set_open_exclusive(0)
+        if native.hid_darwin_get_open_exclusive():
+            raise RuntimeError("Shared-access mode unavailable")
     with open_runtime() as runtime:
         boot_paths = paths(0xaaaa)
         stock_paths = paths(0xc52b)

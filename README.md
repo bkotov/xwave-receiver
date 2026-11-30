@@ -16,13 +16,12 @@ The build writes `build/2449/receiver.bin` with the release settings of 2449 MHz
 
 ## Back up the original receiver
 
-Before the first flash, connect one C-U0007 running Logitech `RQR12.10_B0032` to the Mac. The USB tools support the Nordic nRF24LU1+ rev. A with bootloader `BOT01.02_B0015`. From the repository root, install HIDAPI and save the stock application.
+Before the first flash, connect one C-U0007 running Logitech `RQR12.10_B0032` to your computer. The USB tools support the Nordic nRF24LU1+ rev. A with bootloader `BOT01.02_B0015`. Run the following commands from the repository root with a Python 3 virtual environment active.
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install hidapi==0.15.0
-.venv/bin/python tools/backup.py
-.venv/bin/python tools/recover.py
+python -m pip install hidapi==0.15.0
+python tools/backup.py
+python tools/recover.py
 ```
 
 The backup command enters the bootloader, reads the 26,624-byte application twice, checks the release SHA-256 and CRC, saves `backups/RQR12.10_B0032.bin`, and requests a reboot into stock firmware. It preserves any existing backup. The final command verifies the saved file offline. Keep a copy outside the checkout. Git ignores the default backup directory.
@@ -34,8 +33,8 @@ If the receiver already runs Xwave firmware, use a stock backup saved before ins
 The installer defaults to the bundled [0x5828 receiver image](tools/images/xwave-2449MHz-0dBm.bin). The first command verifies the Xwave image offline. The second verifies the local stock backup before accessing USB, then installs the Xwave firmware.
 
 ```sh
-.venv/bin/python tools/flash.py
-.venv/bin/python tools/flash.py --write
+python tools/flash.py
+python tools/flash.py --write
 ```
 
 To install the image you just built, append `--image build/2449/receiver.bin`. The installer verifies the release executable digest, profile and CRC. A different compiler or a change to the executable requires a new release digest in `tools/flash.py`.
@@ -47,8 +46,8 @@ The tool requests update mode through the running application's USB management i
 Connect the same receiver and run the recovery script. The first command checks your local stock backup offline. The second restores it on the device.
 
 ```sh
-.venv/bin/python tools/recover.py
-.venv/bin/python tools/recover.py --write
+python tools/recover.py
+python tools/recover.py --write
 ```
 
 Recovery writes the 26,624-byte application region from your verified backup. Its SHA-256 is `aeda60a060898692cf41a11577461f80a78ed993545ad4ef744e2f7a6cd9d5ae`. After reboot, stock USB identity is `046d:c52b`. If a write is interrupted and the bootloader is still visible, rerun recovery. USB recovery requires either a responsive management interface or an accessible bootloader. The image contains the Logitech application only. The bootloader and pairing storage lie outside its address range.
