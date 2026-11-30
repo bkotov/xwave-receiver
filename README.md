@@ -25,7 +25,7 @@ python3 -m venv .venv
 .venv/bin/python tools/flash.py --write
 ```
 
-The first invocation of the flash tool validates the image and rehearses installation and recovery in memory. Connect the receiver before using `--write`. To install the image you just built, append `--image build/2449/receiver.bin`. The installer verifies the release executable digest, profile and CRC. A different compiler or a change to the executable requires a new release digest in `tools/flash.py`.
+The first invocation of the flash tool checks the receiver and recovery images offline. Connect the receiver before using `--write`. To install the image you just built, append `--image build/2449/receiver.bin`. The installer verifies the release executable digest, profile and CRC. A different compiler or a change to the executable requires a new release digest in `tools/flash.py`.
 
 The tool requests update mode through the running application's USB management interface. It can also attach directly to the bootloader (`046d:aaaa`). It checks the bootloader, chip and flash bounds, verifies the application body, writes the first reset-vector byte last, then checks the entire image before reboot. The Xwave application enumerates as `1915:0102`.
 

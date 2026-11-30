@@ -33,21 +33,6 @@ def program(target, data):
         raise IOError('Final readback mismatch; stay in bootloader')
 
 
-class Simulated:
-    def __init__(self, initial):
-        self.memory = bytearray(initial)
-    def erase(self, addr):
-        assert addr % PAGE == 0 and 0 <= addr <= SIZE-PAGE
-        self.memory[addr:addr+PAGE] = bytes([255])*PAGE
-    def write(self, addr, chunk):
-        assert chunk and 0 <= addr < SIZE and addr+len(chunk) <= SIZE
-        assert addr//16 == (addr+len(chunk)-1)//16 and len(chunk)<=16
-        assert all(x == 255 for x in self.memory[addr:addr+len(chunk)])
-        self.memory[addr:addr+len(chunk)] = chunk
-    def read(self):
-        return bytes(self.memory)
-
-
 class Bootloader:
     def __init__(self, device, query):
         self.device = device

@@ -9,13 +9,28 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import flash
 import recover
-from application import SIZE, Simulated, stock_image
+from application import PAGE, SIZE, stock_image
+
+
+class SimulatedFlash:
+    def __init__(self, initial):
+        self.memory = bytearray(initial)
+    def erase(self, addr):
+        assert addr % PAGE == 0 and 0 <= addr <= SIZE-PAGE
+        self.memory[addr:addr+PAGE] = bytes([255])*PAGE
+    def write(self, addr, chunk):
+        assert chunk and 0 <= addr < SIZE and addr+len(chunk) <= SIZE
+        assert addr//16 == (addr+len(chunk)-1)//16 and len(chunk)<=16
+        assert all(x == 255 for x in self.memory[addr:addr+len(chunk)])
+        self.memory[addr:addr+len(chunk)] = chunk
+    def read(self):
+        return bytes(self.memory)
 
 
 class DeploymentTests(unittest.TestCase):
     def setUp(self):
         self.stock = stock_image()
-        self.target = Simulated(self.stock)
+        self.target = SimulatedFlash(self.stock)
         self.target.device = object()
 
         @contextmanager

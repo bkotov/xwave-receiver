@@ -1,7 +1,7 @@
 """Verify or restore the Logitech RQR12.10_B0032 application."""
 import argparse
 
-from application import SIZE, Simulated, program, stock_image
+from application import program, stock_image
 
 
 def main():
@@ -9,9 +9,8 @@ def main():
     parser.add_argument("--write", action="store_true", help="Restore stock firmware on hardware")
     args = parser.parse_args()
     stock = stock_image()
-    program(Simulated(bytes([0xff]) * SIZE), stock)
     if not args.write:
-        print("Offline stock restoration verified.")
+        print("Stock recovery image verified.")
         return
 
     from receiver_usb import connect_bootloader, reboot

@@ -6,7 +6,6 @@ import time
 
 import hid
 from application import Bootloader
-from management import open_runtime, request_bootloader
 
 
 def reboot(boot):
@@ -51,61 +50,77 @@ def query(dev, command, addr=0, size=0):
     return packet[4:4+packet[3]]
 
 
-def stock_version():
-    native = ctypes.CDLL(hid.__file__)
-    native.hid_darwin_set_open_exclusive(0)
-    if native.hid_darwin_get_open_exclusive():
-        raise RuntimeError("Shared-access mode unavailable")
-    paths = {d["path"] for d in hid.enumerate(0x046d, 0xc52b)
-             if d["interface_number"] == 2 and d["usage_page"] == 0xff00}
-    if len(paths) != 1:
-        raise RuntimeError(f"Expected one receiver management interface, found {len(paths)}")
+@contextmanager
+def open_runtime():
+    entries = [d for d in hid.enumerate(0x1915, 0x0102)
+               if (d["usage_page"], d["usage"]) == (0x0c, 1)]
+    if len(entries) > 1:
+        raise RuntimeError("More than one receiver is connected")
+    if not entries or entries[0]["release_number"] != 0x5828:
+        yield None
+        return
     dev = hid.device()
-    dev.open_path(paths.pop())
+    dev.open_path(entries[0]["path"])
     try:
-        def read_register(reg, index=0):
-            prefix = bytes([0x10, 0xff, 0x81, reg])
-            if dev.write(prefix + bytes([index, 0, 0])) != 7:
-                raise IOError("Incomplete HID++ request")
-            deadline = time.monotonic() + 2
-            while time.monotonic() < deadline:
-                packet = bytes(dev.read(32, 100))
-                if len(packet) == 7 and packet[:4] == prefix:
-                    if reg != 0xf1 or packet[4] == index:
-                        return packet[4:]
-            raise TimeoutError(f"No reply for register {reg:#04x}, index {index}")
-        version = read_register(0xf1, 1)
-        build = read_register(0xf1, 2)
-        boot = read_register(0xf1, 4)
-        return {"firmware": f"RQR{version[1]:02X}.{version[2]:02X}_B{build[1]:02X}{build[2]:02X}",
-                "bootloader_minor": f"{boot[1]:02X}", "bootloader_build": f"{boot[2]:04X}"}
+        yield dev
     finally:
         dev.close()
 
 
+def enter_xwave_bootloader(dev):
+    report = bytes(dev.get_feature_report(0, 9))
+    if report.startswith(b"\x00"):
+        report = report[1:]
+    if len(report) != 8 or report[:3] != b"XW\x01" or report[3] > 2:
+        raise RuntimeError("Unrecognized receiver management report")
+    written = dev.send_feature_report(b"\x00XWBOOT\x01\x00")
+    if written != 9:
+        raise IOError("Incomplete bootloader command")
+
+
+def stock_version_field(dev, index):
+    prefix = bytes([0x10, 0xff, 0x81, 0xf1, index])
+    if dev.write(prefix + bytes(2)) != 7:
+        raise IOError("Incomplete HID++ version request")
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline:
+        packet = bytes(dev.read(32, 100))
+        if len(packet) == 7 and packet.startswith(prefix):
+            return packet[5:]
+    raise TimeoutError(f"No reply for stock version field {index}")
+
+
+def enter_stock_bootloader(dev):
+    # RQR12.10_B0032, bootloader minor version 02, build 0015.
+    if (stock_version_field(dev, 1) != bytes.fromhex("12 10") or
+            stock_version_field(dev, 2) != bytes.fromhex("00 32") or
+            stock_version_field(dev, 4) != bytes.fromhex("02 15")):
+        raise RuntimeError("Unsupported stock firmware or bootloader")
+    try:
+        written = dev.write(bytes.fromhex("10 ff 80 f0 49 43 50"))
+    except OSError:
+        return  # Reset can detach the HID interface during this transfer.
+    if written != 7:
+        raise IOError("Incomplete stock bootloader entry command")
+
+
 @contextmanager
 def connect_bootloader():
+    native = ctypes.CDLL(hid.__file__)
+    native.hid_darwin_set_open_exclusive(0)
+    if native.hid_darwin_get_open_exclusive():
+        raise RuntimeError("Shared-access mode unavailable")
     with open_runtime() as runtime:
         boot_paths = paths(0xaaaa)
         stock_paths = paths(0xc52b)
         if len(stock_paths) + len(boot_paths) + int(runtime is not None) != 1:
             raise RuntimeError("Connect exactly one supported receiver")
         if runtime is not None:
-            request_bootloader(runtime)
+            enter_xwave_bootloader(runtime)
         elif stock_paths:
-            info = stock_version()
-            if (info["firmware"], info["bootloader_minor"], info["bootloader_build"]) != (
-                    "RQR12.10_B0032", "02", "0015"):
-                raise RuntimeError("Unsupported stock firmware or bootloader")
             stock = open_one(0xc52b, 2)
             try:
-                try:
-                    written = stock.write(bytes.fromhex("10ff80f0494350"))
-                except OSError:
-                    pass  # A reset can detach the HID interface during this transfer.
-                else:
-                    if written != 7:
-                        raise IOError("Incomplete stock bootloader entry command")
+                enter_stock_bootloader(stock)
             finally:
                 stock.close()
     boot = open_one(0xaaaa, 12)
