@@ -33,7 +33,9 @@ The firmware accepts three-byte link packets and sixteen-byte input packets. It 
 
 Offsets 10–12 and 15 do not contribute to USB reports. Keyboard input is sent as an eight-byte boot report. In report protocol the mouse sends four bytes: buttons, X, Y and vertical wheel. Boot protocol uses the first three bytes. Consumer Control sends a two-byte usage with a descriptor maximum of `0x0223`. The receiver preserves key, button and Consumer releases and suppresses repeat delivery of the same RF request. A new PID can carry an identical pointer delta and moves the pointer again.
 
-At 2449 MHz the alive payload is `E1 B7 0A` on air and decodes to `61 42 31`. Another short payload, `E1 BF 0A`, decodes to `61 4A 31`. Its application meaning is unknown. Neither short report generates a USB input event.
+The alive payload decodes to `61 42 CH`, where `CH` is the current RF channel in MHz above 2400. XOR the third on-air payload byte with `0x3B` to recover `CH`. At 2449 MHz, for example, `E1 B7 0A` decodes to `61 42 31`. The channel byte `0x31` is 49 decimal, giving 2400 + 49 = 2449 MHz.
+
+A second short report observed at 2449 MHz, `E1 BF 0A`, decodes to `61 4A 31`. Its final byte matches the channel at that frequency. The purpose of the `61 4A` report is unknown. Neither short report generates a USB input event.
 
 ## Standby
 
