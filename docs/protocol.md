@@ -43,4 +43,4 @@ After 120 seconds of inactivity with all controls released, the receiver suppres
 
 ## USB management
 
-The Consumer Control interface exposes an eight-byte vendor Feature report. A GET_REPORT returns `58 57 01` (ASCII XW and version 1), mode, standby-entry count, wake count and a little-endian 16-bit withheld-ACK count. Modes 0, 1 and 2 mean active, withholding ACKs and listening for wake. SET_REPORT with `58 57 42 4F 4F 54 01 00` enters the Logitech bootloader. HIDAPI callers prefix the data with report ID zero.
+The Consumer Control interface exposes an eight-byte vendor Feature report. A GET_REPORT returns `58 57 01` (ASCII XW and version 1), the current link mode and four reserved bytes set to zero. Modes 0, 1 and 2 mean active, withholding ACKs and listening for wake. SET_REPORT with `58 57 42 4F 4F 54 01 00` enters the Logitech bootloader. HIDAPI callers prefix the data with report ID zero.

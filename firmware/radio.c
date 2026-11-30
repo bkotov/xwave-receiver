@@ -3,7 +3,6 @@
 #include "radio.h"
 #include "platform.h"
 #include "standby.h"
-#include "diagnostics.h"
 #include "usb.h"
 #include "radio_config.h"
 #include "retry.h"
@@ -45,7 +44,6 @@ enum {
     SPI_PROBE_READS = 6,
     SPI_MAX_PAD = 16,
     BAD_GUARDS_BEFORE_BACKOFF = 8,
-    SPI_SLOW_READER_FLAG = 0x100,
 };
 
 static uint8_t burst_errors, use_slow_reader, burst_tail_count, spi_pad;
@@ -136,8 +134,6 @@ static void select_spi_timing(void) {
             break;
     use_slow_reader = spi_pad > SPI_MAX_PAD;
     burst_tail_count = FIFO_BYTES - 1;
-    stats[RX_SPI_SETTING] = spi_pad | (use_slow_reader ? SPI_SLOW_READER_FLAG : 0);
-    stats[CPU_CLOCK_SETTING] = XWAVE_CLKCTL;
 }
 
 inline void update_spi_timing(uint8_t result) {
@@ -150,7 +146,6 @@ inline void update_spi_timing(uint8_t result) {
                 spi_pad *= 2;
             else
                 use_slow_reader = 1;
-            stats[RX_SPI_SETTING] = spi_pad | (use_slow_reader ? SPI_SLOW_READER_FLAG : 0);
         }
     }
 }
@@ -159,7 +154,6 @@ enum {
     ACK_STATUS_POLL_LIMIT = 512,
     ACK_CE_PULSE_US = 15,
     RX_FIFO_EMPTY = 0x01,
-    RX_FIFO_FULL = 0x02,
     // TX completion is checked synchronously by finish_ack.
     MASK_TX_DS = 0x20,
     MASK_MAX_RT = 0x10,
@@ -201,12 +195,8 @@ static void finish_ack(uint8_t pipe, uint8_t pid) {
     do {
         status = radio_read_register(STATUS);
     } while (!(status & (TX_DS | MAX_RT)) && --tries);
-    if (status & TX_DS)
-        stats[ACK_SENT]++;
-    else {
-        stats[ACK_FAILED]++;
+    if (!(status & TX_DS))
         radio_command(FLUSH_TX);
-    }
     radio_write_register(STATUS, TX_DS | MAX_RT);
     radio_write_register(CONFIG, RADIO_RX_CONFIG);
     // Stage this PID in standby for a possible retry. RX mode holds the TX
@@ -268,8 +258,6 @@ void radio_service(void) {
     // RX_DR can cover several arrivals. Check again after this packet, even
     // if clearing RX_DR also acknowledged an arrival during service.
     rx_pending = 1;
-    if (fifo_status & RX_FIFO_FULL)
-        stats[FIFO_FULL]++;
     uint8_t sent_prefix_ack = 0;
     uint8_t try_prefix_ack = link_mode == LINK_ACTIVE && cached_short && cached_bytes && history.seen && !use_slow_reader;
     if (try_prefix_ack) {
@@ -299,7 +287,6 @@ void radio_service(void) {
         if (sent_prefix_ack) {
             rfce = 0;
             finish_ack(pipe, history.pid);
-            stats[PREFIX_ACK]++;
         }
         burst_tail_count = FIFO_BYTES - 1;
     } else {
@@ -331,9 +318,7 @@ void radio_service(void) {
             }
         }
         if (history.wants_ack) {
-            if (link_mode == WITHHOLD_ACK)
-                withheld_acks++;
-            else
+            if (link_mode != WITHHOLD_ACK)
                 send_ack(pipe, history.pid);
             if (result != REPEAT_SHORT && result != REPEAT_LONG)
                 cache_request(packet, result, skip);
@@ -347,23 +332,10 @@ void radio_service(void) {
     radio_write_register(STATUS, RX_DR);
     if (pipe > 1)
         return;
-    // The radio has finished the ACK. HID mapping and counters can now run.
+    // Finish the ACK before adjusting SPI timing or submitting input.
     update_spi_timing(result);
-    if (result == BAD_GUARD) {
-        stats[REJECT_PREFIX] = ((uint16_t)packet[0] << 8) | packet[1];
-        stats[REJECT_PIPE_BYTE] =
-            ((uint16_t)(pipe | (use_slow_reader ? 0x80 : 0)) << 8) | packet[2];
-    }
     if (result == NEW_INPUT && !mapped_before_ack)
         result = decode_input(skip);
-    stats[RADIO_HITS]++;
-    stats[PARSE_BASE + result]++;
-    if (result >= NEW_SHORT) {
-        if (history.wants_ack) {
-            stats[ACK_REQUEST]++;
-        } else
-            stats[NO_ACK_REQUEST]++;
-    }
     if (result == NEW_INPUT)
         usb_queue_input();
 }

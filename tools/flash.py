@@ -8,8 +8,12 @@ from application import DEFAULT_BACKUP, SIZE, program, stock_image
 from package_image import PROFILE_OFFSET, RF_SETUP_BY_DBM
 
 DEFAULT_IMAGE = Path(__file__).resolve().parent / "images/xwave-2449MHz-0dBm.bin"
-RECEIVER_CODE = "b6c7bd26d6ecb7f3d5d1902b637cae57149dd6eb28d7cd42e3e3216075ed5c3f"
-INSTALLED_RELEASES = (RECEIVER_CODE, "c4167d0cfd947c84c5e6e89808a693454d8fc62b327b52005a89973a15a88628")
+RECEIVER_CODE = "e17325e62d67c8b46fb208e0bf31cd1fcc3302ef55ffc6a25711786134c00522"
+INSTALLED_RELEASES = (
+    RECEIVER_CODE,
+    "b6c7bd26d6ecb7f3d5d1902b637cae57149dd6eb28d7cd42e3e3216075ed5c3f",  # 0x5829
+    "c4167d0cfd947c84c5e6e89808a693454d8fc62b327b52005a89973a15a88628",  # 0x5828
+)
 
 
 def has_valid_profile_and_crc(data):

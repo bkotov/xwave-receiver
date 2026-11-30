@@ -5,7 +5,6 @@
 #include "usb.h"
 #include "radio.h"
 #include "standby.h"
-#include "diagnostics.h"
 #include "usb_descriptors.h"
 
 // Fixed storage for an eight-report queue per endpoint. On overflow keep the
@@ -36,10 +35,9 @@ static __xdata uint16_t idle_ms[HID_INTERFACE_COUNT];
 static struct queue_positions key_queue, mouse_queue, consumer_queue;
 static __xdata uint8_t pending_keys[HID_QUEUE_DEPTH][KEYBOARD_REPORT_BYTES];
 static __xdata uint8_t pending_mouse[HID_QUEUE_DEPTH][MOUSE_REPORT_BYTES];
-__xdata uint16_t stats[STAT_COUNT];
 __xdata struct xwave_hid_reports decoded;
 
-static uint8_t management_out_pending, submitted_a;
+static uint8_t management_out_pending;
 
 static void usb_init_endpoints(void) {
     inbulkval = (1 << 1) | (1 << 2) | (1 << 3);
@@ -63,7 +61,6 @@ void usb_attach(void) {
 static void usb_reset_state(void) {
     management_out_pending = 0;
     standby_reset();
-    submitted_a = 0;
     key_queue.first = 0;
     key_queue.count = 0;
     mouse_queue.first = 0;
@@ -98,16 +95,6 @@ static void send_descriptor_packet(const __code uint8_t *p, uint8_t length) {
 static void send_descriptor(const __code uint8_t *p, uint8_t length) {
     send_descriptor_packet(p, control_reply_length(length));
 }
-static void send_diagnostic_report(void) {
-    in0buf[0] = 'X';
-    in0buf[1] = 'F';
-    for (uint8_t i = 0; i < STAT_COUNT; i++) {
-        in0buf[2 + 2 * i] = stats[i];
-        in0buf[3 + 2 * i] = stats[i] >> 8;
-    }
-    in0bc = control_reply_length(FEATURE_SIZE);
-}
-
 static uint8_t mouse_report_size(void) {
     return protocol[MOUSE_INTERFACE] ? MOUSE_REPORT_BYTES : BOOT_MOUSE_BYTES;
 }
@@ -224,17 +211,13 @@ static uint8_t standard_request(uint8_t type, uint8_t request) {
 static uint8_t get_hid_report(uint8_t interface, uint8_t kind) {
     if (kind == HID_INPUT_REPORT)
         send_input_state(interface);
-    else if (kind == HID_FEATURE_REPORT && interface == KEYBOARD_INTERFACE)
-        send_diagnostic_report();
     else if (kind == HID_FEATURE_REPORT && interface == CONSUMER_INTERFACE) {
         in0buf[0] = 'X';
         in0buf[1] = 'W';
         in0buf[2] = 1; // Management protocol version
         in0buf[3] = link_mode;
-        in0buf[4] = standby_entries;
-        in0buf[5] = wake_count;
-        in0buf[6] = withheld_acks;
-        in0buf[7] = withheld_acks >> 8;
+        for (uint8_t i = 4; i < MANAGEMENT_BYTES; i++)
+            in0buf[i] = 0; // Reserved in the eight-byte control report.
         in0bc = control_reply_length(MANAGEMENT_BYTES);
     } else
         return 0;
@@ -301,25 +284,13 @@ static void usb_handle_setup(void) {
     else if (!descriptor_remaining && !management_out_pending)
         ep0cs = 2;
 }
-// The loss trace follows usage 0x04 (A) in the three mapped key slots.
-#define REPORT_HAS_A(keys) ((keys)[2] == 4 || (keys)[3] == 4 || (keys)[4] == 4)
-
 static void send_keys(const __xdata uint8_t *report) {
     for (uint8_t i = 0; i < KEYBOARD_REPORT_BYTES; i++)
         in1buf[i] = report[i];
-    uint8_t a = REPORT_HAS_A(report);
-    if (a)
-        stats[USB_A]++;
-    if (a != submitted_a) {
-        stats[a ? USB_A_DOWN : USB_A_UP]++;
-        submitted_a = a;
-    }
     in1bc = KEYBOARD_REPORT_BYTES;
     idle_ms[0] = 0;
 }
 static void send_mouse(const __xdata uint8_t *report) {
-    if (report && (report[1] || report[2]))
-        stats[USB_MOTION]++;
     // Idle reports retain button state and carry zero relative deltas.
     in2buf[0] = report ? report[0] : buttons;
     for (uint8_t i = 1; i < MOUSE_REPORT_BYTES; i++)
@@ -402,17 +373,7 @@ void usb_poll(void) {
     }
 }
 void usb_queue_input(void) {
-    stats[VALID_NEW_INPUT]++;
-    uint8_t a = REPORT_HAS_A(decoded.keyboard);
-    if (a)
-        stats[RF_A]++;
-    if (a != REPORT_HAS_A(keys))
-        stats[a ? RF_A_DOWN : RF_A_UP]++;
-    if (decoded.mouse[1] || decoded.mouse[2])
-        stats[RF_MOTION]++;
     if (memcmp(keys, decoded.keyboard, sizeof(keys))) {
-        if (key_queue.count == HID_QUEUE_DEPTH)
-            stats[KEY_OVERFLOW]++;
         memcpy(keys, decoded.keyboard, sizeof(keys));
         memcpy(pending_keys[reserve_report(&key_queue)], keys, sizeof(keys));
     }
@@ -423,8 +384,6 @@ void usb_queue_input(void) {
     }
     if (buttons != decoded.mouse[0] || decoded.mouse[1] || decoded.mouse[2] ||
         (protocol[MOUSE_INTERFACE] && decoded.mouse[3])) {
-        if (mouse_queue.count == HID_QUEUE_DEPTH)
-            stats[MOUSE_OVERFLOW]++;
         buttons = decoded.mouse[0];
         memcpy(pending_mouse[reserve_report(&mouse_queue)], decoded.mouse, sizeof(decoded.mouse));
     }

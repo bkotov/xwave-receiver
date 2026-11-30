@@ -8,8 +8,6 @@ enum { RADIO_QUIET_MS = 250 };
 enum standby_mode { LINK_ACTIVE, WITHHOLD_ACK, LISTEN_FOR_WAKE };
 
 extern uint8_t link_mode;
-extern __xdata uint16_t withheld_acks;
-extern __xdata uint8_t standby_entries, wake_count;
 
 void standby_reset(void);
 void standby_tick(void);

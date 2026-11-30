@@ -72,7 +72,6 @@ static void check_control_reply_lengths(void) {
         uint8_t type, request, kind, interface, full_length;
     } cases[] = {
         {0x80, 6, 1, 0, 18},                 // Device descriptor
-        {0xa1, 1, 3, 0, FEATURE_SIZE},       // Diagnostic feature report
         {0xa1, 1, 3, 2, MANAGEMENT_BYTES},   // Standby status
         {0xa1, 1, 1, 0, 8},                  // Keyboard input report
         {0xa1, 1, 1, 1, MOUSE_REPORT_BYTES},                  // Mouse input report
@@ -116,9 +115,8 @@ static void check_standby(void) {
     assert(link_mode == WITHHOLD_ACK && history.seen);
     standby_tick();
     assert(link_mode == LISTEN_FOR_WAKE && !history.seen);
-    uint8_t wakes = wake_count;
     standby_receive_packet();
-    assert(link_mode == LINK_ACTIVE && wake_count == wakes + 1);
+    assert(link_mode == LINK_ACTIVE);
 
     decoded.consumer[1] = 1;
     note_input_activity();
@@ -176,7 +174,6 @@ int main(void) {
     check_interface_descriptors();
     usb_reset_state();
     check_control_reply_lengths();
-    assert(FEATURE_SIZE<=64);
     init_xwave_link();
     uint8_t junk[FIFO_BYTES]={0};
     uint8_t alignment=0;
@@ -223,14 +220,24 @@ int main(void) {
     decoded.mouse[3] = 0;
     in1cs=2;
     for(uint8_t i=0;i<12;i++) { decoded.keyboard[2]=(i%2)?0:4; usb_queue_input(); }
-    assert(stats[KEY_OVERFLOW]==4);
+    assert(key_queue.count == HID_QUEUE_DEPTH);
     in1cs=0;
     while(key_queue.count) usb_poll();
     assert(in1buf[2]==0);
-    assert(stats[RF_A_DOWN]==7 && stats[RF_A_UP]==7);
-    assert(stats[USB_A_DOWN]==5 && stats[USB_A_UP]==5);
-    setupbuf[0]=0xa1; setupbuf[1]=1; setupbuf[3]=3; setupbuf[6]=FEATURE_SIZE;
+    // Keyboard has input reports only. Management stays on the Consumer interface.
+    setupbuf[0] = HID_IN_INTERFACE;
+    setupbuf[1] = HID_GET_REPORT;
+    setupbuf[3] = HID_FEATURE_REPORT;
+    setupbuf[4] = KEYBOARD_INTERFACE;
+    setupbuf[6] = 64;
     usb_handle_setup();
-    assert(in0bc==FEATURE_SIZE && in0buf[1]=='F' && in0buf[2+2*RF_A_DOWN]==7);
+    assert(ep0cs == 1);
+    setupbuf[4] = CONSUMER_INTERFACE;
+    memset(in0buf, 0xff, MANAGEMENT_BYTES);
+    usb_handle_setup();
+    assert(ep0cs == 2 && in0bc == MANAGEMENT_BYTES);
+    assert(memcmp(in0buf, "XW\x01", 3) == 0 && in0buf[3] == link_mode);
+    for (unsigned i = 4; i < MANAGEMENT_BYTES; i++)
+        assert(in0buf[i] == 0);
     return 0;
 }

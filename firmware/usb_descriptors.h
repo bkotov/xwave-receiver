@@ -16,15 +16,14 @@ enum {
 static __code const uint8_t device[] = {
     18, USB_DESC_DEVICE, 0x00, 0x02, 0, 0, 0, 64,
     0x15, 0x19, 0x02, 0x01, // VID 0x1915, PID 0x0102
-    0x29, 0x58, 0, 0, 0, 1  // Device release 0x5829, one configuration
+    0x30, 0x58, 0, 0, 0, 1  // Device release 0x5830, one configuration
 };
 static __code const uint8_t keyboard_desc[] = {
     // Keyboard application and eight modifier bits.
     5, 1, 9, 6, 0xa1, 1, 5, 7, 0x19, 0xe0, 0x29, 0xe7, 0x15, 0, 0x25, 1,
     0x75, 1, 0x95, 8, 0x81, 2, 0x75, 8, 0x95, 1, 0x81, 1,
-    // Six key slots, followed by the vendor diagnostic feature report.
-    0x19, 0, 0x2a, 0xff, 0, 0x26, 0xff, 0, 0x95, 6, 0x81, 0,
-    6, 0x31, 0xff, 9, 3, 0x75, 8, 0x95, FEATURE_SIZE, 0xb1, 2, 0xc0
+    // Six key slots.
+    0x19, 0, 0x2a, 0xff, 0, 0x26, 0xff, 0, 0x95, 6, 0x81, 0, 0xc0
 };
 static __code const uint8_t mouse_desc[] = {
     // Mouse pointer with two buttons and six padding bits.

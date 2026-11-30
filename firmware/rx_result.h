@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-// The diagnostic feature report uses this ordering. NEW_SHORT is the first
-// CRC-valid outcome. Each FIFO read increments exactly one outcome counter.
+// Outcomes from NEW_SHORT onward represent CRC-valid frames.
 enum rx_result {
     BAD_GUARD,
     BAD_LENGTH,

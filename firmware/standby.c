@@ -6,8 +6,6 @@
 uint8_t link_mode;
 static uint8_t controls_held;
 static __xdata uint32_t standby_ticks;
-__xdata uint16_t withheld_acks;
-__xdata uint8_t standby_entries, wake_count;
 
 void standby_reset(void) {
     controls_held = 0;
@@ -16,8 +14,6 @@ void standby_reset(void) {
 }
 
 static void activate_link(void) {
-    if (link_mode != LINK_ACTIVE)
-        wake_count++;
     link_mode = LINK_ACTIVE;
     standby_ticks = 0;
 }
@@ -33,7 +29,6 @@ void standby_receive_packet(void) {
 void standby_tick(void) {
     if (link_mode == LINK_ACTIVE && !controls_held) {
         if (++standby_ticks == INPUT_IDLE_MS) {
-            standby_entries++;
             standby_ticks = 0;
             link_mode = WITHHOLD_ACK;
         }
