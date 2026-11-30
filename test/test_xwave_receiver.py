@@ -97,6 +97,13 @@ class XwaveTests(unittest.TestCase):
         self.assertIn("Pressed Home", p["details"])
         self.assertEqual(event(NEUTRAL, 1)["details"], "Released Home")
         self.assertEqual(event(b"abc", 2)["event_type"], "Unknown data")
+        for pid, wire, delta, label in ((0, 0x2b, 1, "Scroll up (+1)"), (1, 0xd5, -1, "Scroll down (-1)")):
+            swipe = bytearray(NEUTRAL)
+            swipe[5] = wire
+            p = event(swipe, pid)
+            self.assertEqual((p["event_type"], p["wheel"], p["details"]), ("Mouse", delta, label))
+            self.assertEqual(event(swipe, pid)["event_type"], "Retry")
+        self.assertEqual(event(NEUTRAL, 2)["wheel"], 0)
 
     def test_generated_flow(self):
         app = Qt.QApplication.instance() or Qt.QApplication([])

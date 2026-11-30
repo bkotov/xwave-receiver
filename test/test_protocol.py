@@ -48,7 +48,7 @@ int check(uint8_t *fifo, uint8_t skip, struct xwave_hid_reports *out) {
     subprocess.run(["cc","-shared","-fPIC","-Wall","-Werror","-I",str(here.parent/"firmware"),str(source),"-o",str(library)],check=True)
     code = ctypes.CDLL(str(library))
     code.check.argtypes = [ctypes.c_char_p,ctypes.c_uint8,ctypes.c_void_p]
-    out = ctypes.create_string_buffer(13)
+    out = ctypes.create_string_buffer(14)
     # Validate all four empty ACK frames against independently logged Lime
     # reference vectors, including the guard, nine control bits and packed CRC.
     code.reset()
@@ -117,6 +117,6 @@ int check(uint8_t *fifo, uint8_t skip, struct xwave_hid_reports *out) {
                 bits = f"{0x5959:016b}{16:06b}{pid:02b}0{int(payload,16):0128b}{int(crc,16):016b}"
                 fifo = int(bits[skip:].ljust(176, "0"), 2).to_bytes(22, "big")
                 assert code.check(fifo, skip, out) == 2
-                assert out.raw == bytes(11) + usage.to_bytes(2, "little")
+                assert out.raw == bytes(12) + usage.to_bytes(2, "little")
                 assert code.check(fifo, skip, out) == 1
     print("Verified all seven captured Consumer usages, releases and retries on both FIFO alignments.")

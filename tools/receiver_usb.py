@@ -57,7 +57,7 @@ def open_runtime():
                if (d["usage_page"], d["usage"]) == (0x0c, 1)]
     if len(entries) > 1:
         raise RuntimeError("More than one receiver is connected")
-    if not entries or entries[0]["release_number"] != 0x5828:
+    if not entries or entries[0]["release_number"] not in (0x5828, 0x5829):
         yield None
         return
     dev = hid.device()

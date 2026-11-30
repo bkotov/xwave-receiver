@@ -48,7 +48,7 @@ class XwaveEvents:
         if len(air) != 16 or prefix[:2] != b"\x61\x32":
             return dict(fields, event_type="Unknown data")
         report = bytes(a ^ b for a, b in zip(air, PREFIX_MASK))
-        dx, dy = (int.from_bytes(report[i:i+1], "little", signed=True) for i in (3, 4))
+        dx, dy, wheel = (int.from_bytes(report[i:i+1], "little", signed=True) for i in (3, 4, 5))
         usage = (air[13] ^ 0x65) | ((air[14] ^ 0xd0) << 8)
         held = {}
         for bit, name in enumerate(MODIFIERS):
@@ -62,12 +62,15 @@ class XwaveEvents:
                 held["Mouse", bit] = name
         if usage:
             held["Consumer", usage] = CONSUMER.get(usage, f"usage 0x{usage:04X}")
-        fields.update(dx=dx, dy=dy, buttons=report[2] & 3, modifiers=report[6],
+        fields.update(dx=dx, dy=dy, wheel=wheel, buttons=report[2] & 3, modifiers=report[6],
                       keys=[k for k in report[7:10] if k], consumer_usage=usage)
+        scroll = f"Scroll {'up' if wheel > 0 else 'down'} ({wheel:+d})" if wheel else ""
         if retry:
             state = list(held.values())
             if dx or dy:
                 state.append(f"ΔX {dx:+d}, ΔY {dy:+d}")
+            if scroll:
+                state.append(scroll)
             return dict(fields, event_type="Retry", details=", ".join(state) or "Neutral input")
         changes = []
         for group in self.held:
@@ -79,6 +82,8 @@ class XwaveEvents:
         self.held = held
         if dx or dy:
             changes.append(("Mouse", f"ΔX {dx:+d}, ΔY {dy:+d}"))
+        if scroll:
+            changes.append(("Mouse", scroll))
         if changes:
             return dict(fields, event_type=" + ".join(dict.fromkeys(k for k, _ in changes)),
                         details=", ".join(detail for _, detail in changes))

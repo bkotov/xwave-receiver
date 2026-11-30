@@ -26,11 +26,12 @@ The firmware accepts three-byte link packets and sixteen-byte input packets. It 
 | 0–1 | `61 32` identifies an input report |
 | 2 | Mouse buttons in bits 0 and 1 (left and right) |
 | 3–4 | Signed 8-bit relative X and Y. Positive is right or down. |
+| 5 | Signed vertical wheel delta. A two-finger swipe toward the top edge gives +1 steps, toward the bottom edge −1. |
 | 6 | USB keyboard modifier bitmap |
 | 7–9 | Three USB keyboard usage slots, zero for unused slots |
 | 13–14 | Little-endian USB Consumer usage, zero on release |
 
-Offsets 5, 10–12 and 15 do not contribute to USB reports. Keyboard input is sent as an eight-byte boot report. Mouse input uses a button byte and two signed deltas. Consumer Control sends a two-byte usage with a descriptor maximum of `0x0223`. The receiver preserves key, button and Consumer releases and suppresses repeat delivery of the same RF request. A new PID can carry an identical pointer delta and moves the pointer again.
+Offsets 10–12 and 15 do not contribute to USB reports. Keyboard input is sent as an eight-byte boot report. In report protocol the mouse sends four bytes: buttons, X, Y and vertical wheel. Boot protocol uses the first three bytes. Consumer Control sends a two-byte usage with a descriptor maximum of `0x0223`. The receiver preserves key, button and Consumer releases and suppresses repeat delivery of the same RF request. A new PID can carry an identical pointer delta and moves the pointer again.
 
 At 2449 MHz the alive payload is `E1 B7 0A` on air and decodes to `61 42 31`. Another short payload, `E1 BF 0A`, decodes to `61 4A 31`. Its application meaning is unknown. Neither short report generates a USB input event.
 

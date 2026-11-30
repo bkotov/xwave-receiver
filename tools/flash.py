@@ -8,7 +8,8 @@ from application import DEFAULT_BACKUP, SIZE, program, stock_image
 from package_image import PROFILE_OFFSET, RF_SETUP_BY_DBM
 
 DEFAULT_IMAGE = Path(__file__).resolve().parent / "images/xwave-2449MHz-0dBm.bin"
-RECEIVER_CODE = "c4167d0cfd947c84c5e6e89808a693454d8fc62b327b52005a89973a15a88628"
+RECEIVER_CODE = "b6c7bd26d6ecb7f3d5d1902b637cae57149dd6eb28d7cd42e3e3216075ed5c3f"
+INSTALLED_RELEASES = (RECEIVER_CODE, "c4167d0cfd947c84c5e6e89808a693454d8fc62b327b52005a89973a15a88628")
 
 
 def has_valid_profile_and_crc(data):
@@ -18,9 +19,9 @@ def has_valid_profile_and_crc(data):
             and int.from_bytes(data[-2:], "big") == binascii.crc_hqx(data[:-2], 0xffff))
 
 
-def is_receiver_image(data):
+def is_receiver_image(data, allowed_codes=(RECEIVER_CODE,)):
     return (has_valid_profile_and_crc(data)
-            and hashlib.sha256(data[:PROFILE_OFFSET]).hexdigest() == RECEIVER_CODE)
+            and hashlib.sha256(data[:PROFILE_OFFSET]).hexdigest() in allowed_codes)
 
 
 def main():
@@ -45,7 +46,7 @@ def main():
     with connect_bootloader() as target:
         installed = target.read()
         if installed != data:
-            if installed != stock and not is_receiver_image(installed):
+            if installed != stock and not is_receiver_image(installed, INSTALLED_RELEASES):
                 raise RuntimeError("Unrecognized installed application. Receiver left in bootloader.")
             program(target, data)
         reboot(target.device)

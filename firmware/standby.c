@@ -50,7 +50,7 @@ static uint8_t input_held(void) {
 
 void note_input_activity(void) {
     uint8_t held = input_held();
-    if (held || controls_held || decoded.mouse[1] || decoded.mouse[2])
+    if (held || controls_held || decoded.mouse[1] || decoded.mouse[2] || decoded.mouse[3])
         activate_link();
     controls_held = held;
 }

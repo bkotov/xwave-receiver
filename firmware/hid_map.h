@@ -9,6 +9,7 @@ enum xwave_input_offset {
     XWAVE_BUTTONS = 2,
     XWAVE_DELTA_X = 3,
     XWAVE_DELTA_Y = 4,
+    XWAVE_WHEEL = 5,
     XWAVE_MODIFIERS = 6,
     XWAVE_FIRST_KEY = 7,
     XWAVE_CONSUMER = 13
@@ -29,6 +30,7 @@ static uint8_t xwave_map_input(const uint8_t *payload, uint8_t length,
     reports->mouse[0] = payload[XWAVE_BUTTONS] & 3;
     reports->mouse[1] = payload[XWAVE_DELTA_X];
     reports->mouse[2] = payload[XWAVE_DELTA_Y]; // Signed Y delta: up is negative, down is positive.
+    reports->mouse[3] = payload[XWAVE_WHEEL];
     reports->consumer[0] = payload[XWAVE_CONSUMER];
     reports->consumer[1] = payload[XWAVE_CONSUMER + 1];
     return 1;

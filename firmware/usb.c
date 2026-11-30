@@ -108,6 +108,10 @@ static void send_diagnostic_report(void) {
     in0bc = control_reply_length(FEATURE_SIZE);
 }
 
+static uint8_t mouse_report_size(void) {
+    return protocol[MOUSE_INTERFACE] ? MOUSE_REPORT_BYTES : BOOT_MOUSE_BYTES;
+}
+
 static void send_input_state(uint8_t interface) {
     uint8_t n = KEYBOARD_REPORT_BYTES;
     if (interface == CONSUMER_INTERFACE) {
@@ -118,7 +122,7 @@ static void send_input_state(uint8_t interface) {
         return;
     }
     if (interface == MOUSE_INTERFACE)
-        n = MOUSE_REPORT_BYTES;
+        n = mouse_report_size();
     n = control_reply_length(n);
     for (uint8_t i = 0; i < n; i++)
         in0buf[i] = interface ? (i ? 0 : buttons) : keys[i];
@@ -313,13 +317,14 @@ static void send_keys(const __xdata uint8_t *report) {
     in1bc = KEYBOARD_REPORT_BYTES;
     idle_ms[0] = 0;
 }
-static void send_mouse(uint8_t state, uint8_t x, uint8_t y) {
-    if (x || y)
+static void send_mouse(const __xdata uint8_t *report) {
+    if (report && (report[1] || report[2]))
         stats[USB_MOTION]++;
-    in2buf[0] = state;
-    in2buf[1] = x;
-    in2buf[2] = y;
-    in2bc = MOUSE_REPORT_BYTES;
+    // Idle reports retain button state and carry zero relative deltas.
+    in2buf[0] = report ? report[0] : buttons;
+    for (uint8_t i = 1; i < MOUSE_REPORT_BYTES; i++)
+        in2buf[i] = report ? report[i] : 0;
+    in2bc = mouse_report_size();
     idle_ms[1] = 0;
 }
 static void send_consumer(const __xdata uint8_t *usage) {
@@ -339,7 +344,7 @@ static void service_hid_idle_rates(void) {
                 if (i == KEYBOARD_INTERFACE && !key_queue.count && !(in1cs & USB_IN_BUSY))
                     send_keys(keys);
                 if (i == MOUSE_INTERFACE && !mouse_queue.count && !(in2cs & USB_IN_BUSY))
-                    send_mouse(buttons, 0, 0);
+                    send_mouse(0);
                 if (i == CONSUMER_INTERFACE && !consumer_queue.count && !(in3cs & USB_IN_BUSY))
                     send_consumer(consumer);
             }
@@ -385,7 +390,7 @@ void usb_poll(void) {
         send_keys(pending_keys[pop_report(&key_queue)]);
     if (usb_configured && mouse_queue.count && !(in2cs & USB_IN_BUSY)) {
         const __xdata uint8_t *m = pending_mouse[pop_report(&mouse_queue)];
-        send_mouse(m[0], m[1], m[2]);
+        send_mouse(m);
     }
     if (usb_configured && consumer_queue.count && !(in3cs & USB_IN_BUSY))
         send_consumer(pending_consumer[pop_report(&consumer_queue)]);
@@ -416,7 +421,8 @@ void usb_queue_input(void) {
         for (uint8_t i = 0; i < CONSUMER_REPORT_BYTES; i++)
             pending_consumer[slot][i] = consumer[i] = decoded.consumer[i];
     }
-    if (buttons != decoded.mouse[0] || decoded.mouse[1] || decoded.mouse[2]) {
+    if (buttons != decoded.mouse[0] || decoded.mouse[1] || decoded.mouse[2] ||
+        (protocol[MOUSE_INTERFACE] && decoded.mouse[3])) {
         if (mouse_queue.count == HID_QUEUE_DEPTH)
             stats[MOUSE_OVERFLOW]++;
         buttons = decoded.mouse[0];

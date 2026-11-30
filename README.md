@@ -30,7 +30,7 @@ If the receiver already runs Xwave firmware, use a stock backup saved before ins
 
 ## Flash
 
-The installer defaults to the bundled [0x5828 receiver image](tools/images/xwave-2449MHz-0dBm.bin). The first command verifies the Xwave image offline. The second verifies the local stock backup before accessing USB, then installs the Xwave firmware.
+The installer defaults to the bundled [0x5829 receiver image](tools/images/xwave-2449MHz-0dBm.bin). The first command verifies the Xwave image offline. The second verifies the local stock backup before accessing USB, then installs the Xwave firmware.
 
 ```sh
 python tools/flash.py

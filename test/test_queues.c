@@ -75,7 +75,7 @@ static void check_control_reply_lengths(void) {
         {0xa1, 1, 3, 0, FEATURE_SIZE},       // Diagnostic feature report
         {0xa1, 1, 3, 2, MANAGEMENT_BYTES},   // Standby status
         {0xa1, 1, 1, 0, 8},                  // Keyboard input report
-        {0xa1, 1, 1, 1, 3},                  // Mouse input report
+        {0xa1, 1, 1, 1, MOUSE_REPORT_BYTES},                  // Mouse input report
         {0xa1, 1, 1, 2, 2},                  // Consumer Control usage
     };
     for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -174,6 +174,7 @@ int main(void) {
     check_standby();
     check_management();
     check_interface_descriptors();
+    usb_reset_state();
     check_control_reply_lengths();
     assert(FEATURE_SIZE<=64);
     init_xwave_link();
@@ -203,6 +204,23 @@ int main(void) {
     usb_poll(); assert(in1bc==8 && in1buf[2]==4 && mouse_queue.count==1);
     usb_poll(); assert(in1buf[2]==0 && !key_queue.count);
     in2cs=0; usb_poll(); assert(in2buf[1]==12 && !mouse_queue.count);
+    for (unsigned i = 0; i < 2; i++) {
+        data[XWAVE_DELTA_X] = 0;
+        data[XWAVE_FIRST_KEY] = 0;
+        data[XWAVE_WHEEL] = i ? 0xff : 1;
+        assert(xwave_map_input(data, sizeof(data), &decoded));
+        usb_queue_input();
+        usb_poll();
+        assert(in2bc == 4 && in2buf[1] == 0 && in2buf[2] == 0 && in2buf[3] == data[XWAVE_WHEEL]);
+    }
+    protocol[MOUSE_INTERFACE] = 0;
+    usb_queue_input();
+    assert(mouse_queue.count == 0);
+    decoded.mouse[0] = 1;
+    usb_queue_input();
+    usb_poll();
+    assert(in2bc == 3 && in2buf[0] == 1);
+    decoded.mouse[3] = 0;
     in1cs=2;
     for(uint8_t i=0;i<12;i++) { decoded.keyboard[2]=(i%2)?0:4; usb_queue_input(); }
     assert(stats[KEY_OVERFLOW]==4);

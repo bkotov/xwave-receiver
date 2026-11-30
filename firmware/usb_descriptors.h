@@ -16,7 +16,7 @@ enum {
 static __code const uint8_t device[] = {
     18, USB_DESC_DEVICE, 0x00, 0x02, 0, 0, 0, 64,
     0x15, 0x19, 0x02, 0x01, // VID 0x1915, PID 0x0102
-    0x28, 0x58, 0, 0, 0, 1  // Device release 0x5828, one configuration
+    0x29, 0x58, 0, 0, 0, 1  // Device release 0x5829, one configuration
 };
 static __code const uint8_t keyboard_desc[] = {
     // Keyboard application and eight modifier bits.
@@ -29,9 +29,9 @@ static __code const uint8_t keyboard_desc[] = {
 static __code const uint8_t mouse_desc[] = {
     // Mouse pointer with two buttons and six padding bits.
     5, 1, 9, 2, 0xa1, 1, 9, 1, 0xa1, 0, 5, 9, 0x19, 1, 0x29, 2, 0x15, 0, 0x25, 1,
-    0x75, 1, 0x95, 2, 0x81, 2, 0x95, 6, 0x81, 1, 5, 1, 9, 0x30, 9, 0x31,
-    // Signed relative X and Y.
-    0x15, 0x80, 0x25, 0x7f, 0x75, 8, 0x95, 2, 0x81, 6, 0xc0, 0xc0
+    0x75, 1, 0x95, 2, 0x81, 2, 0x95, 6, 0x81, 1, 5, 1, 9, 0x30, 9, 0x31, 9, 0x38,
+    // Signed relative X, Y and vertical wheel.
+    0x15, 0x80, 0x25, 0x7f, 0x75, 8, 0x95, 3, 0x81, 6, 0xc0, 0xc0
 };
 enum { CONSUMER_USAGE_MAX = 0x0223 }; // AC Home, the highest observed usage.
 enum { MANAGEMENT_BYTES = 8 };
@@ -52,7 +52,7 @@ static __code const uint8_t configuration[] = {
 
     9, USB_DESC_INTERFACE, MOUSE_INTERFACE, 0, 1, 3, 1, 2, 0,
     HID_DESCRIPTOR_BYTES, USB_DESC_HID, 0x11, 1, 0, 1, USB_DESC_REPORT, sizeof(mouse_desc), 0,
-    7, USB_DESC_ENDPOINT, 0x82, 3, 3, 0, 1,
+    7, USB_DESC_ENDPOINT, 0x82, 3, MOUSE_REPORT_BYTES, 0, 1,
 
     9, USB_DESC_INTERFACE, CONSUMER_INTERFACE, 0, 1, 3, 0, 0, 0,
     HID_DESCRIPTOR_BYTES, USB_DESC_HID, 0x11, 1, 0, 1, USB_DESC_REPORT, sizeof(consumer_desc), 0,

@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-enum { KEYBOARD_REPORT_BYTES = 8, MOUSE_REPORT_BYTES = 3, CONSUMER_REPORT_BYTES = 2 };
+enum { KEYBOARD_REPORT_BYTES = 8, BOOT_MOUSE_BYTES = 3, MOUSE_REPORT_BYTES = 4, CONSUMER_REPORT_BYTES = 2 };
 
 struct xwave_hid_reports {
     uint8_t keyboard[KEYBOARD_REPORT_BYTES];
