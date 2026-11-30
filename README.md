@@ -30,14 +30,14 @@ If the receiver already runs Xwave firmware, use a stock backup saved before ins
 
 ## Flash
 
-The installer defaults to the bundled [0x5830 receiver image](tools/images/xwave-2449MHz-0dBm.bin). The first command verifies the Xwave image offline. The second verifies the local stock backup before accessing USB, then installs the Xwave firmware.
+The installer defaults to the bundled [receiver image](tools/images/xwave-2449MHz-0dBm.bin). The first command verifies the Xwave image offline. The second verifies the local stock backup before accessing USB, then installs the Xwave firmware.
 
 ```sh
 python tools/flash.py
 python tools/flash.py --write
 ```
 
-To install the image you just built, append `--image build/2449/receiver.bin`. The installer verifies the release executable digest, profile and CRC. A different compiler or a change to the executable requires a new release digest in `tools/flash.py`.
+To install the image you just built, append `--image build/2449/receiver.bin`. The installer checks the image size, radio profile and CRC.
 
 The tool requests update mode through the running application's USB management interface. It can also attach directly to the bootloader (`046d:aaaa`). It checks the bootloader, chip and flash bounds, verifies the application body, writes the first reset-vector byte last, then checks the entire image before reboot. The Xwave application enumerates as `1915:0102`.
 

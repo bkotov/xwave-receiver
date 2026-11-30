@@ -68,6 +68,18 @@ class DeploymentTests(unittest.TestCase):
         self.run_tool(recover, "--write")
         self.assertEqual(self.target.read(), self.stock)
 
+    def test_install_and_replace_custom_build(self):
+        self.path.write_bytes(self.stock)
+        custom = bytearray(flash.DEFAULT_IMAGE.read_bytes())
+        custom[16] ^= 1
+        custom[-2:] = binascii.crc_hqx(custom[:-2], 0xffff).to_bytes(2, "big")
+        image = self.path.with_name("custom.bin")
+        image.write_bytes(custom)
+        self.run_tool(flash, "--image", str(image), "--write")
+        self.assertEqual(self.target.read(), custom)
+        self.run_tool(flash, "--write")
+        self.assertEqual(self.target.read(), flash.DEFAULT_IMAGE.read_bytes())
+
     def test_inconsistent_reads_leave_no_backup(self):
         self.target.read = Mock(side_effect=[self.stock, bytes(SIZE)])
         with self.assertRaisesRegex(IOError, "reads differ"):
